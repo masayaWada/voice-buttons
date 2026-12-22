@@ -4,140 +4,107 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>かわりにしゃべるボタン</title>
-<meta name="claude:search" content="文字やボタンを音声に変えて、かわりにしゃべってくれる日本語の読み上げアプリ。定型文ボタンを押すか文章を入力すると、大きな字幕と一緒に声が流れる。声の種類、高さ、速さを変えられ、自分の定型文も追加できる。青緑の大きな字幕画面と黄色いボタンの見た目。音声合成、TTS、会話ボード。">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1f22);--ink:light-dark(#0d2529,#eaf6f4);--soft:light-dark(#e3f1ef,#17353a);--teal:#0b5a60;--sun:#ffd23f;--red:#e8472b;--line:light-dark(#7da3a3,#4d7a7e)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;overflow-x:clip}
-section{padding:20px max(16px,calc(50vw - 440px))}
-h1,h2{margin:0;font-size:18px;line-height:1.3}
-button,input,textarea,select{font:inherit;color:inherit}
-button{min-height:44px;border:0;border-radius:14px;padding:8px 16px;font-weight:700;cursor:pointer;touch-action:manipulation}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
+<meta name="claude:search" content="文字やボタンを音声に変えて、かわりにしゃべってくれる会話アプリ。分類された定型文ボタンを押すと、大きな字幕と声が流れる。日本語・英語・中国語・韓国語、気持ちの切り替え、複数の言葉の連続再生、次に言いそうな言葉の候補、履歴、ボタンの編集に対応。鮮やかな青の字幕画面と、白地に並ぶカード型ボタンのすっきりした見た目。音声合成、TTS、会話ボード。">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<style>
-#stage{background:var(--teal);color:#fff}
-#say{min-height:190px;display:grid;place-items:center;text-align:center;font-size:clamp(32px,9vw,60px);font-weight:800;line-height:1.25;overflow-wrap:anywhere;padding:12px 0}
-#say.long{font-size:clamp(22px,5.5vw,34px)}
-#say.flip{transform:rotate(180deg)}
-#wave{display:flex;justify-content:center;align-items:center;gap:6px;height:44px;margin-bottom:12px}
-#wave i{width:7px;height:36px;border-radius:4px;background:var(--sun);transform:scaleY(.2)}
-.on #wave i{animation:w .5s ease-in-out infinite alternate}
-@keyframes w{to{transform:scaleY(1)}}
-#stage button{background:#ffffff26;color:#fff}
-#stage .row{justify-content:center}
-#msg{background:var(--sun);color:#0d2529;border-radius:12px;padding:10px 14px;margin:14px 0 0}
-</style>
-<section id="stage">
-<h1>かわりにしゃべるボタン</h1>
-<div id="say" aria-live="polite">ボタンを押してね</div>
-<div id="wave" aria-hidden="true"></div>
-<div class="row"><button id="again">もう一回</button><button id="stop">止める</button><button id="flip" aria-pressed="false">相手に向ける</button></div>
-<p id="msg" role="status" hidden></p>
+<header id="stage">
+  <h1>かわりにしゃべるボタン</h1>
+  <div id="say">ボタンを押してね</div>
+  <div id="wave" aria-hidden="true"></div>
+  <div class="row mid">
+    <button id="again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg>もう一回</button>
+    <button id="stop"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>止める</button>
+    <button id="flip" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg>相手向き</button>
+    <button id="big" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><span>拡大</span></button>
+  </div>
+</header>
+<p id="msg" role="status" hidden><span></span> <button id="undo" hidden>元に戻す</button></p>
+
+<main>
+<div>
+<section aria-label="話し方">
+  <div class="seg" id="langs" role="group" aria-label="話す言語"></div>
+  <div class="seg" id="feels" role="group" aria-label="気持ち"></div>
 </section>
 
-<style>
-#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin-top:12px}
-#list div{position:relative;display:grid}
-#list .p{background:var(--sun);color:#0d2529;min-height:68px;font-size:17px;line-height:1.3;box-shadow:0 5px 0 #c99a10;overflow-wrap:anywhere}
-#list .p:active{transform:translateY(4px);box-shadow:0 1px 0 #c99a10}
-#list .p.now{background:var(--red);color:#fff;box-shadow:0 5px 0 #a52c16}
-#list .x{background:var(--soft);font-size:14px;margin-top:9px}
-.head{justify-content:space-between}
-.quiet{background:var(--soft)}
-</style>
+<section id="nextbox">
+  <h2>次に言いそうな言葉</h2>
+  <div class="strip" id="next"></div>
+</section>
+
 <section>
-<div class="row head"><h2>押すとしゃべる</h2><button id="edit" class="quiet" aria-pressed="false">編集</button></div>
-<div id="list"></div>
+  <div class="row head"><h2>押すとしゃべる</h2>
+    <div class="row"><button id="chain" aria-pressed="false">つなげる</button><button id="edit" aria-pressed="false">編集</button></div></div>
+  <div id="chainbox" hidden>
+    <div class="row" id="chips"></div>
+    <div class="row"><button id="playchain" class="go">続けて話す</button><button id="backchain">1つ戻す</button><button id="clearchain">空にする</button></div>
+  </div>
+  <input id="find" type="search" placeholder="言葉を探す" aria-label="言葉を探す">
+  <div class="strip" id="tabs" role="group" aria-label="分類"></div>
+  <div id="list"></div>
 </section>
 
-<style>
-textarea,select{width:100%;border:2px solid var(--line);border-radius:14px;background:var(--bg);padding:12px}
-textarea{display:block;margin:10px 0 12px;resize:vertical}
-#go{background:var(--red);color:#fff;flex:1;font-size:18px;min-height:54px}
-#add{min-height:54px}
-</style>
+</div>
+
+<div>
 <section>
-<h2><label for="txt">好きな言葉をしゃべらせる</label></h2>
-<textarea id="txt" rows="3" maxlength="300" placeholder="ここに文字を入力"></textarea>
-<div class="row"><button id="go">しゃべる</button><button id="add" class="quiet">ボタンに追加</button></div>
+  <h2><label for="txt">好きな言葉をしゃべらせる</label></h2>
+  <textarea id="txt" rows="3" maxlength="1000" placeholder="ここに文字を入力"></textarea>
+  <div class="row"><button id="go" class="go">しゃべる</button><button id="add">ボタンに追加</button></div>
 </section>
 
-<style>
-#tune{background:var(--soft)}
-#tune label{display:block;margin-top:14px;font-weight:700}
-#tune input{width:100%;height:44px;accent-color:var(--red);margin:0;display:block}
-#tune .row{margin-top:12px}
-#tune button{background:var(--bg)}
-</style>
-<section id="tune">
-<h2>声を変える</h2>
-<div class="row" id="pre"></div>
-<label for="voice">声の種類</label><select id="voice"></select>
-<label for="pitch">高さ <span id="pv"></span></label><input id="pitch" type="range" min="0.1" max="2" step="0.1">
-<label for="rate">速さ <span id="rv"></span></label><input id="rate" type="range" min="0.5" max="2" step="0.1">
+<section>
+  <h2>声を変える</h2>
+  <div class="row" id="pre"></div>
+  <label for="voice">声の種類（<span id="vl"></span>）</label><select id="voice"></select>
+  <div>
+    <label for="pitch">高さ <output id="pitch_o"></output><input id="pitch" type="range" min="0.1" max="2" step="0.1"></label>
+    <label for="rate">速さ <output id="rate_o"></output><input id="rate" type="range" min="0.5" max="2" step="0.1"></label>
+    <label for="volume">音量 <output id="volume_o"></output><input id="volume" type="range" min="0.1" max="1" step="0.1"></label>
+  </div>
+  <div class="row"><input id="vname" maxlength="12" placeholder="この声の名前" aria-label="この声の名前"><button id="vsave">声を保存</button></div>
 </section>
 
-<script>
-{
-const $=i=>document.getElementById(i), S=window.speechSynthesis, KEY='voice-buttons-v1';
-const base=['こんにちは！','了解です！','ありがとうございます','ちょっと待ってください','はい、そうです','いいえ、違います','おなかがすきました','これ、おいしいです！','こっちです、急いで！','任せてください','大丈夫ですか？','おつかれさまでした'];
-const pres=[['かわいい',1.6,1.1],['ふつう',1,1],['落ち着き',.7,.9],['早口',1.3,1.6]];
-let st={list:base,pitch:1.6,rate:1.1,voice:'',draft:''};
-try{st={...st,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{}
-let voices=[],last='',editing=false,cur=null,timer=0;
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
-const note=t=>{$('msg').textContent=t;$('msg').hidden=!t};
-const NG='声が出ないときは、消音モードと音量を確認してください。それでも出なければ、このページをSafariやChromeで開いてください。';
-$('wave').innerHTML=Array.from({length:13},(_,i)=>`<i style="animation-delay:-${(i*37%50)/100}s"></i>`).join('');
+<section>
+  <div class="row head"><h2>話した履歴</h2><button id="hclear">履歴を消す</button></div>
+  <div id="hist"></div>
+</section>
 
-function idle(){clearTimeout(timer);$('stage').classList.remove('on');document.querySelectorAll('.now').forEach(b=>b.classList.remove('now'))}
-function speak(t,btn){
-  t=t.trim(); if(!t)return note('しゃべらせたい言葉を入力してください。');
-  idle(); note(''); last=t;
-  $('say').textContent=t; $('say').classList.toggle('long',t.length>24);
-  if(!S)return note('この画面では音声を使えません。SafariやChromeで開いてください。');
-  if(S.speaking||S.pending)S.cancel();
-  const u=cur=new SpeechSynthesisUtterance(t), v=voices.find(v=>v.voiceURI===st.voice)||voices[0];
-  u.lang='ja-JP'; if(v)u.voice=v; u.pitch=st.pitch; u.rate=st.rate;
-  u.onstart=()=>{if(u!==cur)return;clearTimeout(timer);note('');$('stage').classList.add('on')};
-  u.onend=()=>{if(u===cur)idle()};
-  u.onerror=e=>{if(u!==cur)return;idle();if(!/cancel|interrupt/.test(e.error))note(NG)};
-  btn?.classList.add('now');
-  timer=setTimeout(()=>{idle();note(NG)},3000);
-  S.resume(); S.speak(u);
-}
-function draw(){
-  $('list').replaceChildren(...st.list.map((t,i)=>{
-    const d=document.createElement('div'),b=document.createElement('button');
-    b.className='p';b.textContent=t;b.onclick=()=>speak(t,b);d.append(b);
-    if(editing){const x=document.createElement('button');x.className='x';x.textContent='削除';x.setAttribute('aria-label',t+'を削除');x.onclick=()=>{st.list=st.list.filter((_,j)=>j!==i);save();draw()};d.append(x)}
-    return d}));
-}
-function tune(){$('pitch').value=st.pitch;$('rate').value=st.rate;$('pv').textContent=(+st.pitch).toFixed(1);$('rv').textContent=(+st.rate).toFixed(1)}
-function load(){
-  voices=S?S.getVoices().filter(v=>/^ja/i.test(v.lang)):[];
-  $('voice').replaceChildren(...(voices.length?voices.map(v=>new Option(v.name,v.voiceURI)):[new Option('端末の標準の声','')]));
-  if(voices.some(v=>v.voiceURI===st.voice))$('voice').value=st.voice;
-}
-$('go').onclick=()=>speak($('txt').value);
-$('again').onclick=()=>speak(last||st.list[0]||'こんにちは！');
-$('stop').onclick=()=>{cur=null;S?.cancel();idle()};
-$('flip').onclick=e=>e.currentTarget.setAttribute('aria-pressed',$('say').classList.toggle('flip'));
-$('edit').onclick=e=>{editing=!editing;e.currentTarget.textContent=editing?'完了':'編集';e.currentTarget.setAttribute('aria-pressed',editing);draw()};
-$('add').onclick=()=>{const t=$('txt').value.trim();if(!t)return note('追加したい言葉を入力してください。');if(!st.list.includes(t))st.list=[t,...st.list];$('txt').value=st.draft='';save();draw()};
-$('txt').value=st.draft;$('txt').oninput=e=>{st.draft=e.target.value;save()};
-for(const k of['pitch','rate'])$(k).oninput=e=>{st[k]=+e.target.value;tune();save()};
-$('voice').onchange=e=>{st.voice=e.target.value;save();speak(last||'こんにちは！')};
-pres.forEach(([n,p,r])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{st.pitch=p;st.rate=r;tune();save();speak(last||'こんにちは！')};$('pre').append(b)});
-draw();tune();load();S?.addEventListener?.('voiceschanged',load);
-}
-</script>
+<section>
+  <div class="row"><button id="backup">バックアップと復元</button></div>
+  <p class="hint">パソコンでは、数字キーの1〜9で上から順に話し、Escで止まります。</p>
+</section>
+</div>
+</main>
+
+<dialog id="fill" aria-labelledby="fill_t"><form method="dialog">
+  <h2 id="fill_t">中身を入れてください</h2><div id="holes"></div>
+  <div class="row"><button class="go" value="ok">決定</button><button value="no" formnovalidate>やめる</button></div>
+</form></dialog>
+
+<dialog id="ed" aria-labelledby="ed_t"><form method="dialog">
+  <h2 id="ed_t">ボタンを編集</h2>
+  <label for="f_ja">言葉</label><textarea id="f_ja" rows="2" maxlength="300"></textarea>
+  <p class="hint">「{場所}に行きます」のように書くと、押したときに中身を選べます。</p>
+  <label for="f_read">読み（読み間違えるとき）</label><input id="f_read" maxlength="300">
+  <div class="two"><label for="f_cat">分類<select id="f_cat"></select></label><label for="f_feel">気持ち<select id="f_feel"></select></label></div>
+  <label class="check" for="f_fav"><input id="f_fav" type="checkbox"> お気に入りに入れる</label>
+  <details><summary>外国語の言い方</summary>
+    <label for="f_en">英語</label><input id="f_en" maxlength="300"><label for="f_zh">中国語</label><input id="f_zh" maxlength="300"><label for="f_ko">韓国語</label><input id="f_ko" maxlength="300"></details>
+  <div class="row"><button class="go" value="ok">保存</button><button value="no">やめる</button></div>
+  <div class="row" id="edmore"><button type="button" id="up">前へ移動</button><button type="button" id="down">後ろへ移動</button><button type="button" id="del">削除</button></div>
+</form></dialog>
+
+<dialog id="bk" aria-labelledby="bk_t"><form method="dialog">
+  <h2 id="bk_t">バックアップと復元</h2>
+  <p class="hint">この文字をコピーして保管してください。別の端末で貼り付けて「復元」を押すと、ボタンと設定が移ります。</p>
+  <textarea id="bktxt" rows="7" spellcheck="false" aria-label="バックアップの文字"></textarea>
+  <p id="bkmsg" role="status"></p>
+  <div class="row"><button type="button" class="go" id="bkcopy">コピー</button><button type="button" id="bkload">復元</button><button value="no">閉じる</button></div>
+</form></dialog>
+
+<script src="phrases.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
