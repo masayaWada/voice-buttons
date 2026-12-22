@@ -55,10 +55,11 @@ let st = loadState();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
 
 /* ---------- お知らせ ---------- */
-let undoFn = null;
+let undoFn = null, noteTimer = 0;
 function note(text, undo) {
   $('msg').firstElementChild.textContent = text; $('msg').hidden = !text;
   undoFn = undo || null; $('undo').hidden = !undo;
+  clearTimeout(noteTimer); if (text) noteTimer = setTimeout(() => note(''), 3500 + text.length * 90);
 }
 $('undo').onclick = () => { const f = undoFn; note(''); f?.(); };
 
@@ -153,6 +154,7 @@ function record(list) {
 }
 let chain = [], chaining = false, editing = false;
 async function press(p) {
+  navigator.vibrate?.(8);
   if (editing) return openEditor(p);
   const x = await build(p); if (!x) return;
   if (chaining) { chain.push(x); return drawChain(); }
@@ -174,17 +176,22 @@ function visible() {
   return st.tab === 'すべて' ? st.items : st.items.filter(p => p.cat === st.tab);
 }
 function drawList() {
+  $('edit').textContent = editing ? '編集を終える' : 'ボタンを編集';
   const v = visible();
   $('list').className = editing ? 'editing' : '';
-  $('list').replaceChildren(...(v.length ? v.map(phraseButton) : [el('p', {}, $('find').value.trim() ? '見つかりませんでした。下の欄に入力すれば、そのまま話せます。' : 'まだボタンがありません。')]));
+  $('list').replaceChildren(...(v.length ? v.map(phraseButton) : [el('p', {}, $('find').value.trim() ? '見つかりませんでした。「入力」の画面なら、そのまま話せます。' : 'まだボタンがありません。')]));
 }
 const pick = (box, list, now, fn) => $(box).replaceChildren(...list.map(([k, t]) => { const b = el('button', { onclick: () => fn(k) }, t); b.setAttribute('aria-pressed', k === now); return b; }));
-function drawTabs() {
+function drawTabs(from) {
   const tabs = ['すべて', 'お気に入り', 'よく使う', ...CATS]; if (!tabs.includes(st.tab)) st.tab = 'すべて';
-  pick('tabs', tabs.map(t => [t, t]), st.tab, t => { st.tab = t; $('find').value = ''; save(); const x = $('tabs').scrollLeft; drawTabs(); $('tabs').scrollLeft = x; drawList(); });
+  pick('tabs', tabs.map(t => [t, t]), st.tab, t => { st.tab = t; finder(false); save(); const x = $('tabs').scrollLeft; drawTabs(x); drawList(); });
+  const box = $('tabs'), on = box.querySelector('[aria-pressed=true]');
+  if (from !== undefined) box.scrollLeft = from;
+  box.scrollTo({ left: on.offsetLeft - box.offsetLeft - (box.clientWidth - on.offsetWidth) / 2, behavior: from === undefined ? 'auto' : 'smooth' });
 }
 function drawModes() {
-  pick('langs', Object.entries(LANGS).map(([k, v]) => [k, v[0]]), st.lang, k => { st.lang = k; save(); drawModes(); drawList(); drawVoices(); });
+  $('langb').firstElementChild.textContent = LANGS[st.lang][0]; $('langb').setAttribute('aria-label', '話す言語：' + LANGS[st.lang][0]);
+  pick('langs', Object.entries(LANGS).map(([k, v]) => [k, v[0]]), st.lang, k => { st.lang = k; $('langd').close(); save(); drawModes(); drawList(); drawVoices(); });
   pick('feels', [['auto', 'おまかせ'], ...Object.entries(FEELS).map(([k, v]) => [k, v[0]])], st.feel, k => { st.feel = k; save(); drawModes(); });
 }
 function drawNext() {
@@ -198,11 +205,11 @@ function drawNext() {
 }
 function drawChain() {
   $('chainbox').hidden = !chaining; $('chain').setAttribute('aria-pressed', chaining);
-  $('chips').replaceChildren(...(chain.length ? chain.map(x => el('span', {}, x.text)) : ['ボタンを順番に押すと、ここに並びます。']));
+  $('chips').replaceChildren(...(chain.length ? chain.map(x => el('span', {}, x.text)) : ['話す順にボタンを押してください']));
 }
 function drawHist() {
   $('hclear').hidden = !st.hist.length;
-  $('hist').replaceChildren(...(st.hist.length ? st.hist.map(h => el('button', { onclick: () => play([{ ...h }]) }, el('time', {}, new Date(h.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })), h.text)) : [el('p', {}, '話した言葉がここに残ります。押すともう一度話します。')]));
+  $('hist').replaceChildren(...(st.hist.length ? st.hist.map(h => el('button', { className: 'cell', onclick: () => play([{ ...h }]) }, el('time', {}, new Date(h.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })), h.text)) : [el('p', { className: 'cell hint' }, '話した言葉がここに残ります。押すともう一度話します。')]));
 }
 function drawTune() { for (const k of ['pitch', 'rate', 'volume']) { $(k).value = st[k]; $(k + '_o').textContent = st[k].toFixed(1); } }
 function drawVoices() {
@@ -214,7 +221,7 @@ const sample = () => play(lastPlay || [{ text: 'こんにちは！', lang: 'ja',
 function drawPresets() {
   const use = v => { st.pitch = v.pitch; st.rate = v.rate; if (v.uri) st.voice.ja = v.uri; save(); drawTune(); drawVoices(); sample(); };
   $('pre').replaceChildren(...[...VOICES.map(([name, pitch, rate]) => ({ name, pitch, rate })), ...st.voices].map(v => el('button', { onclick: () => use(v) }, v.name)));
-  if (st.voices.length) $('pre').append(el('button', { onclick: () => { const old = st.voices; st.voices = old.slice(0, -1); save(); drawPresets(); note('最後に保存した声を消しました。', () => { st.voices = old; save(); drawPresets(); }); } }, '最後の声を消す'));
+  if (st.voices.length) $('pre').append(el('button', { className: 'bad', onclick: () => { const old = st.voices; st.voices = old.slice(0, -1); save(); drawPresets(); note('最後に保存した声を消しました。', () => { st.voices = old; save(); drawPresets(); }); } }, '最後の声を消す'));
 }
 function drawAll() { drawModes(); drawTabs(); drawList(); drawNext(); drawChain(); drawHist(); drawTune(); drawVoices(); drawPresets(); $('txt').value = st.draft; }
 
@@ -234,7 +241,7 @@ $('ed').onclose = () => {
   if ($('ed').returnValue !== 'ok') return;
   const f = readForm(); if (!f.ja) return note('言葉が空だったので、保存しませんでした。');
   const p = st.items.find(p => p.id === target);
-  if (p) Object.assign(p, f); else { st.items.push({ ...mine(f.ja), ...f }); st.tab = f.cat; $('txt').value = st.draft = ''; }
+  if (p) Object.assign(p, f); else { st.items.push({ ...mine(f.ja), ...f }); st.tab = f.cat; go('talk'); $('txt').value = st.draft = ''; }
   save(); drawTabs(); drawList(); drawNext(); note(p ? '保存しました。' : 'ボタンを追加しました。');
 };
 $('del').onclick = () => {
@@ -255,14 +262,33 @@ $('wave').append(...Array.from({ length: 48 }, (_, i) => { const e = el('i'); e.
 $('again').onclick = sample;
 $('stop').onclick = halt;
 $('flip').onclick = e => e.currentTarget.setAttribute('aria-pressed', $('say').classList.toggle('flip'));
-const big = on => { document.body.classList.toggle('big', on); $('big').setAttribute('aria-pressed', on); $('big').querySelector('span').textContent = on ? '元に戻す' : '拡大'; };
+const big = on => { document.body.classList.toggle('big', on); $('big').setAttribute('aria-pressed', on); $('big').setAttribute('aria-label', on ? '字幕を元の大きさに戻す' : '字幕を拡大'); };
 $('big').onclick = () => big(!document.body.classList.contains('big'));
-$('edit').onclick = e => { editing = !editing; e.currentTarget.textContent = editing ? '編集を終える' : '編集'; e.currentTarget.setAttribute('aria-pressed', editing); if (editing) note('直したいボタンを押してください。'); else note(''); drawList(); };
+$('edit').onclick = e => { editing = !editing; e.currentTarget.setAttribute('aria-pressed', editing); if (editing) note('直したいボタンを押してください。'); else note(''); drawList(); };
 $('chain').onclick = () => { chaining = !chaining; drawChain(); };
+$('endchain').onclick = () => { chaining = false; chain = []; drawChain(); };
 $('playchain').onclick = () => { if (chain.length) { play(chain.map(x => ({ ...x }))); record(chain); } };
 $('backchain').onclick = () => { chain.pop(); drawChain(); };
 $('clearchain').onclick = () => { chain = []; drawChain(); };
 $('find').oninput = drawList;
+function finder(on) { $('find').hidden = !on; $('findb').setAttribute('aria-pressed', on); if (!on) $('find').value = ''; }
+$('findb').onclick = () => { const on = $('find').hidden; finder(on); if (on) $('find').focus(); drawList(); };
+$('langb').onclick = () => $('langd').showModal();
+$('test').onclick = sample;
+// 下から出る画面は、外側を押すと閉じる
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => {
+  const b = d.getBoundingClientRect(); if (e.target === d && e.clientY < b.top) d.close('no');
+});
+
+/* ---------- 画面の切り替え ---------- */
+let view = 'talk';
+function go(v) {
+  view = $('v_' + v) ? v : 'talk';
+  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'v_' + view;
+  for (const b of document.querySelectorAll('#nav button')) b.dataset.v === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  document.body.classList.toggle('noStage', view === 'set');
+}
+$('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === view) $('v_' + view).scrollTo({ top: 0, behavior: 'smooth' }); else go(b.dataset.v); };
 $('txt').oninput = e => { st.draft = e.target.value; save(); };
 $('go').onclick = () => {
   const text = $('txt').value.trim(); if (!text) return note('しゃべらせたい言葉を入力してください。');
@@ -291,17 +317,26 @@ addEventListener('keydown', e => {
   if (document.querySelector('dialog[open]') || e.isComposing) return;
   if (e.key === 'Escape') { halt(); return big(false); }
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (/^[1-9]$/.test(e.key)) { const p = visible()[e.key - 1]; if (p) press(p); }
+  if (view === 'talk' && /^[1-9]$/.test(e.key)) { const p = visible()[e.key - 1]; if (p) press(p); }
 });
 
 function loadVoices() { voices = synth ? synth.getVoices().map(v => v) : []; drawVoices(); }
-drawAll(); loadVoices();
+go('talk'); drawAll(); loadVoices();
 synth?.addEventListener?.('voiceschanged', loadVoices);
+
+/* ---------- アプリとして使う ---------- */
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('inst').hidden = true;
+let installer = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; $('install').hidden = false; });
+addEventListener('appinstalled', () => { $('inst').hidden = true; });
+$('install').onclick = async () => { const i = installer; installer = null; $('install').hidden = true; await i?.prompt(); };
+if (window === window.top && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // Claudeの画面で新しい版に切り替わったとき、編集中の内容を戻す
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({ form: $('ed').open ? { ...readForm(), id: target } : null, chain, chaining }));
+hot?.snapshot?.(() => ({ form: $('ed').open ? { ...readForm(), id: target } : null, chain, chaining, view }));
 hot?.ready?.(d => {
+  if (d?.view) go(d.view);
   if (Array.isArray(d?.chain)) { chain = d.chain; chaining = !!d.chaining; drawChain(); }
   if (d?.form) openEditor(d.form, !st.items.some(p => p.id === d.form.id));
 });

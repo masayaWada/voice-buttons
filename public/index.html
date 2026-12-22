@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>かわりにしゃべるボタン</title>
+<meta name="claude:search" content="文字やボタンを音声に変えて、かわりにしゃべってくれる会話アプリ。定型文ボタンを押すと、大きな字幕と声が流れる。日本語・英語・中国語・韓国語、気持ちの切り替え、連続再生、次に言いそうな言葉の候補、履歴、ボタンの編集に対応。鮮やかな青の字幕画面と、下部にタブが並ぶスマホアプリ風の見た目。音声合成、TTS、会話ボード。">
+<meta name="description" content="ボタンや入力した文字を、音声でしゃべらせるアプリです。">
+<meta name="theme-color" content="#2340f0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="しゃべるボタン">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+<header id="stage">
+  <div class="bar">
+    <button id="langb" aria-haspopup="dialog"><span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+    <button id="flip" class="ib" aria-pressed="false" aria-label="字幕を相手に向ける"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg></button>
+    <button id="big" class="ib" aria-pressed="false" aria-label="字幕を拡大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+  </div>
+  <div id="say"><span>ボタンを押してね</span></div>
+  <div class="player">
+    <button id="again" class="ib" aria-label="もう一回話す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5"/></svg></button>
+    <div id="wave" aria-hidden="true"></div>
+    <button id="stop" class="ib" aria-label="止める"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg></button>
+  </div>
+</header>
+
+<main>
+<section class="view" id="v_talk" aria-label="話す">
+  <div class="strip chips" id="feels" role="group" aria-label="気持ち"></div>
+  <div id="nextbox"><h2 class="cap">次に言いそうな言葉</h2><div class="strip" id="next"></div></div>
+  <div class="tools">
+    <div class="strip" id="tabs" role="group" aria-label="分類"></div>
+    <button id="findb" class="ib" aria-pressed="false" aria-label="言葉を探す"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
+  </div>
+  <input id="find" type="search" placeholder="言葉を探す" aria-label="言葉を探す" enterkeyhint="search" hidden>
+  <div class="acts"><button id="chain" aria-pressed="false">つなげて話す</button><button id="edit" aria-pressed="false">ボタンを編集</button></div>
+  <div id="list"></div>
+</section>
+
+<section class="view" id="v_type" aria-label="入力" hidden>
+  <h1><label for="txt">入力して話す</label></h1>
+  <textarea id="txt" rows="5" maxlength="1000" placeholder="しゃべらせたい言葉を入力"></textarea>
+  <button id="go" class="go wide">しゃべる</button>
+  <button id="add" class="wide">ボタンに追加</button>
+</section>
+
+<section class="view" id="v_hist" aria-label="履歴" hidden>
+  <div class="top"><h1>履歴</h1><button id="hclear" class="text">消去</button></div>
+  <div id="hist" class="group"></div>
+</section>
+
+<section class="view" id="v_set" aria-label="設定" hidden>
+  <h1>設定</h1>
+  <h2 class="cap">声のタイプ</h2>
+  <div class="strip chips" id="pre"></div>
+  <h2 class="cap">声の調整</h2>
+  <div class="group">
+    <label class="cell" for="voice"><span>声の種類（<span id="vl"></span>）</span><select id="voice"></select></label>
+    <label class="cell" for="pitch"><span>高さ</span><input id="pitch" type="range" min="0.1" max="2" step="0.1"><output id="pitch_o"></output></label>
+    <label class="cell" for="rate"><span>速さ</span><input id="rate" type="range" min="0.5" max="2" step="0.1"><output id="rate_o"></output></label>
+    <label class="cell" for="volume"><span>音量</span><input id="volume" type="range" min="0.1" max="1" step="0.1"><output id="volume_o"></output></label>
+    <button class="cell link" id="test">この声で試す</button>
+  </div>
+  <h2 class="cap">この声を保存</h2>
+  <div class="group"><div class="cell"><input id="vname" maxlength="12" placeholder="声の名前" aria-label="声の名前"><button id="vsave" class="text">保存</button></div></div>
+  <h2 class="cap">データ</h2>
+  <div class="group"><button class="cell link" id="backup">バックアップと復元</button></div>
+  <div id="inst"><h2 class="cap">ホーム画面に追加</h2>
+  <div class="group"><button class="cell link" id="install" hidden>アプリとして追加</button><p class="cell hint">iPhoneはSafariの共有ボタンから「ホーム画面に追加」、AndroidはChromeのメニューから「ホーム画面に追加」を選ぶと、アプリのように全画面で開けます。</p></div></div>
+</section>
+</main>
+
+<div id="chainbox" hidden>
+  <div id="chips"></div>
+  <div class="row"><button id="playchain" class="go">続けて話す</button><button id="backchain">1つ戻す</button><button id="clearchain">空にする</button><button id="endchain">終わる</button></div>
+</div>
+<p id="msg" role="status" hidden><span></span><button id="undo" hidden>元に戻す</button></p>
+
+<nav id="nav" aria-label="画面の切り替え">
+  <button data-v="talk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>話す</button>
+  <button data-v="type"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg>入力</button>
+  <button data-v="hist"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>履歴</button>
+  <button data-v="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>設定</button>
+</nav>
+</div>
+
+<dialog id="langd" aria-labelledby="lang_t"><h2 id="lang_t" tabindex="-1" autofocus>話す言語</h2><div class="group" id="langs"></div></dialog>
+
+<dialog id="fill" aria-labelledby="fill_t"><form method="dialog">
+  <h2 id="fill_t" tabindex="-1" autofocus>中身を選んでください</h2><div id="holes"></div>
+  <button class="go wide" value="ok">決定</button><button class="wide" value="no" formnovalidate>やめる</button>
+</form></dialog>
+
+<dialog id="ed" aria-labelledby="ed_t"><form method="dialog">
+  <h2 id="ed_t" tabindex="-1" autofocus>ボタンを編集</h2>
+  <label for="f_ja">言葉</label><textarea id="f_ja" rows="2" maxlength="300"></textarea>
+  <p class="hint">「{場所}に行きます」のように書くと、押したときに中身を選べます。</p>
+  <label for="f_read">読み（読み間違えるとき）</label><input id="f_read" maxlength="300">
+  <div class="two"><label for="f_cat">分類<select id="f_cat"></select></label><label for="f_feel">気持ち<select id="f_feel"></select></label></div>
+  <label class="check" for="f_fav">お気に入りに入れる<input id="f_fav" type="checkbox"></label>
+  <details><summary>外国語の言い方</summary>
+    <label for="f_en">英語</label><input id="f_en" maxlength="300"><label for="f_zh">中国語</label><input id="f_zh" maxlength="300"><label for="f_ko">韓国語</label><input id="f_ko" maxlength="300"></details>
+  <div class="row even" id="edmore"><button type="button" id="up">前へ</button><button type="button" id="down">後ろへ</button><button type="button" id="del" class="bad">削除</button></div>
+  <button class="go wide" value="ok">保存</button><button class="wide" value="no">やめる</button>
+</form></dialog>
+
+<dialog id="bk" aria-labelledby="bk_t"><form method="dialog">
+  <h2 id="bk_t" tabindex="-1" autofocus>バックアップと復元</h2>
+  <p class="hint">この文字をコピーして保管してください。別の端末で貼り付けて「復元」を押すと、ボタンと設定が移ります。</p>
+  <textarea id="bktxt" rows="6" spellcheck="false" aria-label="バックアップの文字"></textarea>
+  <p id="bkmsg" role="status"></p>
+  <button type="button" class="go wide" id="bkcopy">コピー</button><button type="button" class="wide" id="bkload">復元</button><button class="wide" value="no">閉じる</button>
+</form></dialog>
+
+<script src="phrases.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

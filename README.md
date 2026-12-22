@@ -4,7 +4,9 @@
 
 ## 使い方
 
-ファイル一式を同じフォルダに置き、`index.html` をSafariやChromeで開きます。ビルドやサーバーは不要です。
+`public/index.html` をSafariやChromeで開きます。ビルドは不要です。
+
+公開したURLを開き、ホーム画面に追加すると、アプリのように全画面で使えます（iPhoneはSafariの共有ボタン、AndroidはChromeのメニューから）。一度開けば、オフラインでも画面が開きます。
 
 ## 機能
 
@@ -24,10 +26,22 @@
 
 | ファイル | 役割 |
 |---|---|
-| `index.html` | 画面の骨組み |
-| `style.css` | 見た目 |
-| `phrases.js` | 最初から入っている定型文と翻訳 |
-| `app.js` | 音声、編集、保存などの動き |
+| `public/index.html` | 画面の骨組み |
+| `public/style.css` | 見た目 |
+| `public/phrases.js` | 最初から入っている定型文と翻訳 |
+| `public/app.js` | 音声、編集、保存などの動き |
+| `public/sw.js` | オフライン対応 |
+| `public/manifest.webmanifest`、`public/icons/` | ホーム画面に追加したときの名前とアイコン |
+| `public/_headers`、`wrangler.jsonc` | Cloudflare用の設定 |
+| `vercel.json` | Vercel用の設定 |
+
+## 公開のしかた
+
+どちらか一方で公開します。GitHubとつなぐと、`main`にプッシュするたびに自動で更新されます。
+
+**Cloudflare Workers**：Workers & Pagesでこのリポジトリをつなぎます。ビルドコマンドは空、デプロイコマンドは `npx wrangler deploy` です。手元から出すときも同じコマンドです。
+
+**Vercel**：Add New → Projectでこのリポジトリを取り込み、そのままDeployを押します。設定は `vercel.json` に入っています。
 
 ## 仕組み
 
@@ -38,4 +52,4 @@
 - 使える声と言語は、端末やブラウザによって変わります。
 - 声が出ないときは、消音モードと音量を確認してください。
 - アプリ内ブラウザでは、音声機能が使えないことがあります。
-- 文字の表示に Google Fonts を使います。つながらないときは端末の文字で表示します。
+- 保存データはURLごと、端末ごとに分かれます。移すときは「設定」のバックアップを使います。
